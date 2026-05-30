@@ -1,0 +1,98 @@
+Voici le plan détaillé pour le stack technique EcoChem Sentinel, adapté de la structure SynthGuard :
+
+Stack Technique Précis — EcoChem Sentinel
+Backend Python (FastAPI)
+├── RDKit
+│   ├── Featurisation SMILES → Morgan FP (2048 bits)
+│   ├── Calculs E-factor, Atom Economy, PMI
+│   ├── LogP, BCF (bioaccumulation)
+│   └── Détection alertes structurelles (tox groups)
+│
+├── DeepChem
+│   ├── Entraînement Random Forest sur Tox21 (12 assays)
+│   └── Pipeline QSAR complet
+│
+├── AiZynthFinder
+│   ├── Rétrosynthèse → jusqu'à 10 routes candidates
+│   └── Politique de expansion paramétrée (timeout, max_branching)
+│
+├── SHAP
+│   ├── Explicabilité QSAR (atome → contribution toxicité)
+│   └── Force plots + waterfall charts
+│
+├── scikit-learn
+│   ├── Random Forest classifier (Tox21)
+│   ├── Scoring composite (GreenScore 0-100)
+│   └── Régression biodégradabilité (BIOWIN-like)
+│
+├── CSV/JSON solvent DB (CHEM21 + GSK)
+│   ├── 110 solvants notés (safety, environment, health)
+│   ├── Détection solvant dans route AiZynthFinder
+│   └── Substitution mapping (DCM → EtOAc, Benzene → Toluène)
+│
+├── SVHC similarity engine (RDKit + DSSTox)
+│   ├── Tanimoto similarity vs 760k EPA substances
+│   └── Classification risque réglementaire (Faible/Moyen/Élevé)
+│
+├── Decision Aggregator
+│   ├── Poids configurables par critère
+│   ├── Seuils GO (≥70) / REDESIGN (40-69) / STOP (<40)
+│   └── Intervalle de confiance affiché
+│
+├── Report Generator (Jinja2 → WeasyPrint → PDF)
+│   └── Rapport 5 étapes + XAI + validation chimiste
+│
+├── Celery
+│   └── Tâches asynchrones (AiZynthFinder = 10-30s)
+│
+└── PostgreSQL
+    ├── Sessions, routes, prédictions, validations
+    └── Feedback loop → améliore scoring
+Frontend React
+├── Ketcher.js (Schrödinger open-source)
+│   └── Dessin SMILES / import fichier .mol .sdf
+│
+├── 3Dmol.js / RDKit.js
+│   ├── Visualisation 2D/3D de la molécule
+│   └── Atom mapping SHAP (couleur → contribution)
+│
+├── Recharts (Radar + Bar + Line)
+│   ├── Radar chart GreenScore multicritère
+│   ├── Bar chart comparaison routes (E-factor, AE, PMI)
+│   └── Waterfall chart SHAP
+│
+├── Decision Dashboard (custom React)
+│   ├── Étape 1 : Risk Classification (🟢 🟠 🔴)
+│   ├── Étape 2 : Synthèse routes + ranking
+│   ├── Étape 3 : Industrial Impact (coût, déchets, régulation)
+│   ├── Étape 4 : XAI view (atomes colorés + confidence)
+│   └── Étape 5 : HITL panel (Valider/Rejeter/Modifier + commentaire)
+│
+├── Solvent Comparison View (custom React)
+│   ├── Tableau original → alternative avec scores
+│   └── Impact diff (E-factor avant/après)
+│
+└── PDF Export (jsPDF + html2canvas)
+    └── Rapport scientifique complet exportable
+Bonus Jury
+└── Docker Compose
+    ├── fastapi (backend)
+    ├── postgres (database)
+    ├── redis (Celery broker)
+    ├── react (frontend, Nginx)
+    └── aiZynthFinder (service séparé ou in-process)
+Mappage : Stack → Architecture 5 Steps
+Step	Composant Backend	Composant Frontend
+Step 1 Early Risk Screening	RDKit + DeepChem/Tox21 + SVHC engine	Risk Classification 🟢🟠🔴
+Step 2 Synthesis Engine	AiZynthFinder + RDKit metrics	Route ranking bar chart
+Step 3 Industrial Impact	Decision Aggregator + solvent DB	Cost/Regulation/Waste dashboard
+Step 4 XAI	SHAP (force/waterfall)	3Dmol.js atom mapping
+Step 5 HITL	PostgreSQL + Report Generator	Validation panel + PDF export
+Changements par rapport au stack GreenGate AI actuel
+Composant	Avant	Après	Raison
+Plotly.js	✅	→ Recharts	Recharts mieux pour radar/bar comparison, plus React-native
+FAISS	✅	→ Retiré	Trop lourd pour prototype, embeddings non critiques au MVP
+Solvant DB (GSK/ETH)	2 sources	→ CHEM21 + GSK	CHEM21 = standard officiel + benchmarkable
+RDKit	usage général	→ Atom mapping SHAP	Nouveau : visualisation atome→contribution
+Celery	mentionné	→ Documenté	Clarifié : seulement pour AiZynthFinder long
+Decision names	GO/REDESIGN/STOP	→ APPROVE/REDESIGN/STOP	Aligné sur EcoChem Sentinel framing
