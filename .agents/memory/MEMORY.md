@@ -1,0 +1,2 @@
+- [EcoChem Sentinel Architecture](ecochem-arch.md) — Python FastAPI at 8000 proxied via Express /api/chem/*; RDKit + SHAP + scikit-learn
+- [RDKit Gotchas in Replit NixOS](rdkit-nixos.md) — libexpat, Morgan FP deprecation, SHAP numpy scalar issues
