@@ -3,20 +3,22 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: EcoChem Sentinel API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: chem
+    description: Green chemistry analysis endpoints
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +26,128 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /chem/health:
+    get:
+      operationId: chemHealth
+      tags: [chem]
+      summary: Python engine health
+      responses:
+        "200":
+          description: Engine status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChemHealthStatus"
+
+  /chem/analyze:
+    post:
+      operationId: analyzeSmiles
+      tags: [chem]
+      summary: Step 1 — Toxicity screening + SVHC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmilesInput"
+      responses:
+        "200":
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResult"
+
+  /chem/routes:
+    post:
+      operationId: getSynthesisRoutes
+      tags: [chem]
+      summary: Step 2 — Synthesis routes + green metrics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmilesInput"
+      responses:
+        "200":
+          description: Synthesis routes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoutesResult"
+
+  /chem/explain:
+    post:
+      operationId: explainSmiles
+      tags: [chem]
+      summary: Step 4 — SHAP XAI explanation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmilesInput"
+      responses:
+        "200":
+          description: SHAP explanation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExplainResult"
+
+  /chem/validate:
+    post:
+      operationId: validateMolecule
+      tags: [chem]
+      summary: Step 5 — HITL chemist validation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidationInput"
+      responses:
+        "200":
+          description: Validation report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResult"
+
+  /chem/report/{id}:
+    get:
+      operationId: getReport
+      tags: [chem]
+      summary: Retrieve a validation report by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Validation report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResult"
+
+  /chem/solvents:
+    get:
+      operationId: listSolvents
+      tags: [chem]
+      summary: CHEM21 solvent database (30 solvents)
+      responses:
+        "200":
+          description: Solvent list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolventsResult"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +155,310 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ChemHealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        service:
+          type: string
+        version:
+          type: string
+        endpoints:
+          type: array
+          items:
+            type: string
+      required: [status]
+
+    SmilesInput:
+      type: object
+      properties:
+        smiles:
+          type: string
+          description: SMILES string for the molecule
+      required: [smiles]
+
+    ValidationInput:
+      type: object
+      properties:
+        smiles:
+          type: string
+        decision:
+          type: string
+          enum: [APPROVE, REDESIGN, STOP]
+        comment:
+          type: string
+        chemist_name:
+          type: ["string", "null"]
+      required: [smiles, decision, comment]
+
+    ToxicityEndpoint:
+      type: object
+      properties:
+        score:
+          type: number
+        label:
+          type: string
+        confidence:
+          type: ["number", "null"]
+
+    StructuralAlert:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+
+    ToxicityResult:
+      type: object
+      properties:
+        risk_level:
+          type: string
+          enum: [LOW, MEDIUM, HIGH]
+        risk_score:
+          type: number
+        confidence:
+          type: number
+        endpoints:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/ToxicityEndpoint"
+        structural_alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/StructuralAlert"
+        qsar_version:
+          type: string
+
+    SvhcResult:
+      type: object
+      properties:
+        risk_level:
+          type: string
+        reach_flag:
+          type: boolean
+        max_similarity:
+          type: number
+        matches:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    PreliminaryDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum: [APPROVE, REDESIGN, STOP]
+        green_score:
+          type: number
+        reasoning:
+          type: array
+          items:
+            type: string
+        recommendations:
+          type: array
+          items:
+            type: string
+
+    AnalysisResult:
+      type: object
+      properties:
+        smiles:
+          type: string
+        molecular_formula:
+          type: string
+        molecular_weight:
+          type: number
+        toxicity:
+          $ref: "#/components/schemas/ToxicityResult"
+        svhc:
+          $ref: "#/components/schemas/SvhcResult"
+        preliminary_decision:
+          $ref: "#/components/schemas/PreliminaryDecision"
+
+    GreenMetrics:
+      type: object
+      properties:
+        green_score:
+          type: number
+        e_factor:
+          type: number
+        atom_economy:
+          type: number
+        pmi:
+          type: number
+        solvent_score:
+          type: number
+
+    SynthesisRoute:
+      type: object
+      properties:
+        rank:
+          type: integer
+        name:
+          type: string
+        reaction_type:
+          type: string
+        green_metrics:
+          $ref: "#/components/schemas/GreenMetrics"
+        reagents:
+          type: array
+          items:
+            type: string
+        solvents:
+          type: array
+          items:
+            type: string
+        conditions:
+          type: string
+
+    RoutesSummary:
+      type: object
+      properties:
+        n_routes:
+          type: integer
+        best_route:
+          type: object
+          properties:
+            name:
+              type: string
+            green_score:
+              type: number
+        avg_green_score:
+          type: number
+
+    RoutesResult:
+      type: object
+      properties:
+        smiles:
+          type: string
+        routes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SynthesisRoute"
+        summary:
+          $ref: "#/components/schemas/RoutesSummary"
+
+    ShapFeature:
+      type: object
+      properties:
+        feature:
+          type: string
+        feature_value:
+          type: number
+        shap_value:
+          type: number
+        direction:
+          type: string
+
+    AtomContribution:
+      type: object
+      properties:
+        atom_idx:
+          type: integer
+        element:
+          type: string
+        contribution:
+          type: number
+        direction:
+          type: string
+
+    WaterfallStep:
+      type: object
+      properties:
+        feature:
+          type: string
+        shap_value:
+          type: number
+        cumulative:
+          type: number
+
+    ExplainResult:
+      type: object
+      properties:
+        smiles:
+          type: string
+        predicted_value:
+          type: number
+        base_value:
+          type: number
+        top_features:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShapFeature"
+        atom_contributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AtomContribution"
+        waterfall:
+          type: array
+          items:
+            $ref: "#/components/schemas/WaterfallStep"
+        interpretation:
+          type: string
+
+    ValidationReport:
+      type: object
+      properties:
+        system_recommendation:
+          type: string
+        chemist_decision:
+          type: string
+        decision_agreement:
+          type: boolean
+        green_score:
+          type: number
+        comment:
+          type: string
+        chemist_name:
+          type: ["string", "null"]
+        datasets:
+          type: object
+          additionalProperties: true
+        timestamp:
+          type: string
+
+    ValidationResult:
+      type: object
+      properties:
+        validation_id:
+          type: string
+        smiles:
+          type: string
+        report:
+          $ref: "#/components/schemas/ValidationReport"
+
+    Solvent:
+      type: object
+      properties:
+        name:
+          type: string
+        class:
+          type: string
+        score:
+          type: integer
+        waste:
+          type: integer
+        environmental:
+          type: integer
+        health:
+          type: integer
+        safety:
+          type: integer
+
+    SolventsResult:
+      type: object
+      properties:
+        solvents:
+          type: array
+          items:
+            $ref: "#/components/schemas/Solvent"
+        total:
+          type: integer
